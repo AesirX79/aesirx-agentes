@@ -1,0 +1,5 @@
+*.xlsx
+*.ics
+*.pdf
+vista-pdf/
+__pycache__/

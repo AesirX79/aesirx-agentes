@@ -1,0 +1,24 @@
+{
+  "name": "aesirx-agentes",
+  "description": "Agentes esenciales de Aesirx para Claude Code",
+  "owner": {
+    "name": "Aesirx"
+  },
+  "plugins": [
+    {
+      "name": "aesirx",
+      "source": "./plugins/aesirx",
+      "description": "Desarrollo: ELISABET, SYLENS, EREND, HEFESTO, MINERVA, ÉTER, POSEIDÓN y ARTEMISA"
+    },
+    {
+      "name": "aesirx-oficina",
+      "source": "./plugins/aesirx-oficina",
+      "description": "Secretaría: GAIA, AVAD, ALOY y DEMÉTER, con diario y registro en Excel"
+    },
+    {
+      "name": "aesirx-pdf",
+      "source": "./plugins/aesirx-pdf",
+      "description": "APOLO: lee, edita, redacta y mejora archivos PDF"
+    }
+  ]
+}
