@@ -1,6 +1,6 @@
 # aesirx-agentes
 
-Tres plugins para Claude Code con agentes inspirados en el universo de Horizon.
+Cuatro plugins para Claude Code con agentes inspirados en el universo de Horizon.
 Sin hooks, sin MCP y sin skills: solo gastas lo que usas. Instala los que quieras.
 
 ## aesirx-oficina · tu secretaría
@@ -40,6 +40,26 @@ Para sincronizar el diario cada noche sin abrir Claude, copia `registro.py` a `~
 
 Nunca modifica el original. Para escaneos necesita además Tesseract con el idioma español.
 
+## aesirx-ifa · biblioteca de Ifá
+
+<img src="logos/aesirx-ifa.png" width="96" alt="">
+
+| | Agente | Para qué | Modelo |
+| --- | --- | --- | --- |
+| <img src="logos/alva.png" width="56" alt=""> | `alva` | Erudita: busca en tus libros, estudia los odu y redacta tus consultas | sonnet |
+
+Los libros **no van en el repositorio**: se quedan en tu PC, y el índice en `~/Aesirx/biblioteca/`.
+Cuando ALVA trabaja, solo los pasajes que lee pasan por Claude. Prepáralo una vez:
+
+```bash
+cd plugins/aesirx-ifa/scripts
+~/Aesirx/venv/bin/python biblioteca.py indexar "/ruta/a/tu/carpeta"
+~/Aesirx/venv/bin/python biblioteca.py ocr      # solo si hay páginas escaneadas
+```
+
+Repite `indexar` cuando añadas libros: solo lee lo nuevo. Si tu rama usa otros nombres para un odu, escríbelos
+en `~/Aesirx/biblioteca/alias.txt`, uno por línea: `Nombre que usas = Ogbe Ogunda`.
+
 ## aesirx · desarrollo
 
 <img src="logos/aesirx.png" width="96" alt="">
@@ -61,8 +81,33 @@ Para `aesirx-oficina` y `aesirx-pdf`. No toca el Python del sistema:
 
 ```bash
 python3 -m venv ~/Aesirx/venv
-~/Aesirx/venv/bin/pip install openpyxl "pymupdf<2" pymupdf-fonts reportlab markdown-it-py
+~/Aesirx/venv/bin/pip install openpyxl "pymupdf<2" pymupdf-fonts reportlab markdown-it-py cryptography segno
 ```
+
+## App móvil · Núcleo Aesirx
+
+La carpeta `app/` es una app instalable en Android y iPhone, publicada en Netlify. Móvil, Excel y agentes
+comparten los mismos datos: agenda, finanzas, logística, administración y diario. Funciona sin conexión.
+
+Los datos se cifran en tu PC y en tu móvil (AES-256-GCM). Netlify solo guarda texto ilegible.
+
+1. En Netlify: **Add new project > Import an existing project > GitHub** y elige este repositorio.
+   No cambies nada: `netlify.toml` ya lo configura.
+2. En tu PC, con la dirección que te dé Netlify:
+
+```bash
+cd plugins/aesirx-oficina/scripts
+~/Aesirx/venv/bin/python nucleo.py configurar https://TU-SITIO.netlify.app
+~/Aesirx/venv/bin/python nucleo.py sincronizar
+~/Aesirx/venv/bin/python nucleo.py automatico
+~/Aesirx/venv/bin/python nucleo.py emparejar
+```
+
+3. Escanea el QR con el móvil e instala la app.
+
+- La clave está en `~/Aesirx/nucleo.json`. Quien la tenga ve tus datos: no la compartas.
+- Si pierdes el móvil: `nucleo.py rotar` cambia la clave y lo deja fuera.
+- Si actualizas el plugin, repite `nucleo.py automatico`.
 
 ## Subirlo a GitHub
 
@@ -84,6 +129,7 @@ Dentro de Claude Code:
 /plugin marketplace add TU_USUARIO/aesirx-agentes
 /plugin install aesirx-oficina@aesirx-agentes
 /plugin install aesirx-pdf@aesirx-agentes
+/plugin install aesirx-ifa@aesirx-agentes
 /plugin install aesirx@aesirx-agentes
 /reload-plugins
 ```
@@ -124,6 +170,7 @@ claude plugin marketplace update aesirx-agentes
 claude plugin update aesirx@aesirx-agentes
 claude plugin update aesirx-oficina@aesirx-agentes
 claude plugin update aesirx-pdf@aesirx-agentes
+claude plugin update aesirx-ifa@aesirx-agentes
 ```
 
 Los plugins no fijan `version` a propósito: así cada commit cuenta como versión nueva.

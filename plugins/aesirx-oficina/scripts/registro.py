@@ -7,6 +7,7 @@
   registro.py actualizar HOJA ID             lee JSON con los campos que cambian
   registro.py resumen [--mes AAAA-MM]        totales ya calculados
   registro.py sincronizar [--dias N]         pasa al Diario las sesiones de Claude Code
+  registro.py esquema                        hojas y columnas en JSON, para la app
   registro.py ics SALIDA.ics [--desde F]     exporta la agenda pendiente al calendario
 
 El libro es ~/Aesirx/gestion.xlsx salvo que se indique --libro o AESIRX_LIBRO.
@@ -14,11 +15,13 @@ El libro es ~/Aesirx/gestion.xlsx salvo que se indique --libro o AESIRX_LIBRO.
 Firma: Aesirx
 """
 import argparse
+import contextlib
 import json
 import math
 import os
 import re
 import shutil
+import subprocess
 import sys
 import unicodedata
 import warnings
@@ -268,6 +271,42 @@ def guardar(wb, ruta):
         sys.exit(f"No puedo escribir en {ruta}. Si está abierto en Excel, ciérralo; no se ha guardado nada.")
 
 
+@contextlib.contextmanager
+def bloqueo(ruta):
+    """Impide que un agente y el sincronizador escriban el libro a la vez."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import fcntl
+    except ImportError:  # Windows
+        yield
+        return
+    with open(ruta.with_name("." + ruta.stem + ".lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def cargar(ruta):
+    if not ruta.exists():
+        crear(ruta)
+    wb = load_workbook(ruta)
+    if "Diario" not in wb.sheetnames:  # libros de la primera versión
+        nueva_hoja(wb, "Diario")
+        if "Resumen" in wb.sheetnames and not wb["Resumen"]["G15"].value:
+            indicadores_diario(wb["Resumen"])
+        guardar(wb, ruta)
+    faltan = [h for h in HOJAS if h not in wb.sheetnames]
+    if faltan:
+        raise ValueError(f"A {ruta} le faltan las hojas {', '.join(faltan)}")
+    return wb
+
+
+def avisar_nucleo():
+    """Si la sincronización automática está activa, la lanza ya en vez de esperar su turno."""
+    if (Path.home() / ".config/systemd/user/aesirx-nucleo.service").exists():
+        with contextlib.suppress(OSError):
+            subprocess.run(["systemctl", "--user", "start", "--no-block", "aesirx-nucleo.service"], capture_output=True, timeout=5)
+
+
 def filas(ws, hoja):
     """Filas con datos: (número de fila, {columna: valor})."""
     cab = [c.value for c in ws[1]]
@@ -275,8 +314,17 @@ def filas(ws, hoja):
     if faltan:
         sys.exit(f"En la hoja {hoja} faltan las columnas: {', '.join(faltan)}")
     for n, fila in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
-        if any(v not in (None, "") for v in fila):
-            yield n, {c: v for c, v in zip(cab, fila) if c in HOJAS[hoja]}
+        d = {c: v for c, v in zip(cab, fila) if c in HOJAS[hoja]}
+        if any(v not in (None, "") for v in d.values()):
+            yield n, d
+
+
+def ajustar_tabla(ws, n):
+    for t in ws.tables.values():
+        ini, fin = t.ref.split(":")
+        t.ref = f"{ini}:{''.join(c for c in fin if c.isalpha())}{max(n, 2)}"
+        if t.autoFilter:
+            t.autoFilter.ref = t.ref
 
 
 def siguiente_id(datos, hoja):
@@ -376,12 +424,7 @@ def insertar(ws, hoja, actuales, nuevos):
         num += 1
         poner(ws, n, hoja, d)
         hechos.append(salida(d))
-    for t in ws.tables.values():
-        ini, fin = t.ref.split(":")
-        col = "".join(c for c in fin if c.isalpha())
-        t.ref = f"{ini}:{col}{max(n, int(fin[len(col):]))}"
-        if t.autoFilter:
-            t.autoFilter.ref = t.ref
+    ajustar_tabla(ws, max([n, *(int(re.search(r"\d+$", t.ref)[0]) for t in ws.tables.values())]))
     return hechos
 
 
@@ -436,7 +479,7 @@ def sesiones(desde):
             yield {"Fecha": dia, "Hora": time(h[0].hour, h[0].minute),
                    "Actividad": txt if len(txt) <= 140 else txt[:139] + "…", "Área": "Proyecto",
                    "Proyecto": Path(d["cwd"]).name or None, "Minutos": max(1, round(seg / 60)), "Estado": "Hecho",
-                   "Resultado": f"{len(d['archivos'])} archivos modificados" if d["archivos"] else None,
+                   "Resultado": f"{len(d['archivos'])} archivo{'s' * (len(d['archivos']) > 1)} modificado{'s' * (len(d['archivos']) > 1)}" if d["archivos"] else None,
                    "Origen": f"Claude Code {f.stem[:8]}"}
 
 
@@ -590,6 +633,7 @@ def main():
     p.add_argument("--libro", type=Path, default=Path(os.environ.get("AESIRX_LIBRO") or Path.home() / "Aesirx" / "gestion.xlsx"))
     s = p.add_subparsers(dest="orden", required=True)
     s.add_parser("hojas")
+    s.add_parser("esquema")
     x = s.add_parser("anadir")
     x.add_argument("hoja")
     x.add_argument("--permitir-duplicado", action="store_true")
@@ -611,6 +655,10 @@ def main():
 
     warnings.filterwarnings("ignore", module="openpyxl")  # avisos inocuos de libros guardados con LibreOffice
     ruta = a.libro.expanduser()
+    if a.orden == "esquema":
+        print(json.dumps({h: [{"n": c, "t": "opcion" if isinstance(t, list) else t, "o": o, **({"v": t} if isinstance(t, list) else {})}
+                              for c, (t, o, _) in cols.items() if c != "ID"] for h, cols in HOJAS.items()}, ensure_ascii=False))
+        return
     if a.orden == "hojas":
         print("Libro:", ruta)
         for h, cols in HOJAS.items():
@@ -619,21 +667,14 @@ def main():
         print("* obligatoria")
         return
     try:
-        if not ruta.exists():
-            crear(ruta)
-        wb = load_workbook(ruta)
-        if "Diario" not in wb.sheetnames:  # libros de la primera versión
-            nueva_hoja(wb, "Diario")
-            if "Resumen" in wb.sheetnames and not wb["Resumen"]["G15"].value:
-                indicadores_diario(wb["Resumen"])
-            guardar(wb, ruta)
-        faltan = [h for h in HOJAS if h not in wb.sheetnames]
-        if faltan:
-            raise ValueError(f"A {ruta} le faltan las hojas {', '.join(faltan)}")
-        if a.orden in ("anadir", "actualizar", "sincronizar"):
-            {"anadir": anadir, "actualizar": actualizar, "sincronizar": sincronizar}[a.orden](wb, ruta, a)
-        else:
-            {"listar": listar, "resumen": resumen, "ics": ics}[a.orden](wb, a)
+        with bloqueo(ruta):
+            wb = cargar(ruta)
+            if a.orden in ("anadir", "actualizar", "sincronizar"):
+                {"anadir": anadir, "actualizar": actualizar, "sincronizar": sincronizar}[a.orden](wb, ruta, a)
+            else:
+                {"listar": listar, "resumen": resumen, "ics": ics}[a.orden](wb, a)
+        if a.orden in ("anadir", "actualizar"):
+            avisar_nucleo()
     except ValueError as e:
         sys.exit(f"Error: {e}")
 

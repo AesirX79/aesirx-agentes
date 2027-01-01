@@ -161,6 +161,24 @@ def artemisa():
             + tra("M150 216C134 242 134 270 150 296M362 216C378 242 378 270 362 296", 9, "url(#g)", .75))
 
 
+def cadena(y, r, n=4):
+    # Cadena de ocho piezas, cuatro a cada lado.
+    out = tra(f"M{256 - r} {y}C{256 - r} {y + 190} {256 + r} {y + 190} {256 + r} {y}", 5, "url(#h)", .8)
+    for i in range(8):
+        t = .07 + i * .86 / 7
+        x = (1 - t) ** 3 * (256 - r) + 3 * (1 - t) ** 2 * t * (256 - r) + 3 * (1 - t) * t * t * (256 + r) + t ** 3 * (256 + r)
+        z = (1 - t) ** 3 * y + 3 * (1 - t) ** 2 * t * (y + 190) + 3 * (1 - t) * t * t * (y + 190) + t ** 3 * y
+        abierta = i in (0, 3, 5, 6)
+        out += cir(x, z, 17, "#0b1722") + cir(x, z, 14, "url(#h)" if abierta else "url(#g)") + (cir(x, z, 6, "#0b1722") if abierta else "")
+    return out
+
+
+def alva():
+    # Cadena de consulta sobre un libro abierto.
+    pag = rell("M256 318C226 292 180 286 132 296V372C180 362 226 368 256 394Z") + tra("M156 320C178 316 200 320 220 330M156 342C178 338 200 342 220 352", 5, SOMBRA, .5)
+    return espejo(pag) + rell("M256 318C286 292 332 286 380 296V372C332 362 286 368 256 394Z", SOMBRA, .25) + cadena(128, 96)
+
+
 def cumbre():
     # Monograma A de Aesirx, facetado.
     a = [(256, 122), (256, 200), (188, 366), (138, 366)]
@@ -174,6 +192,10 @@ def p_oficina():
 
 def p_pdf():
     return cumbre() + rell("M222 254H270L294 278V352H222Z", "#0b1722") + rell("M230 262H266L286 282V344H230Z", "url(#h)") + tra("M242 298H274M242 318H274", 6, "#0b1722")
+
+
+def p_ifa():
+    return cumbre() + "".join(cir(x, y, 15, "#0b1722") + cir(x, y, 11, "url(#h)") for x, y in ((218, 300), (243, 317), (269, 317), (294, 300)))
 
 
 def p_dev():
@@ -194,6 +216,8 @@ EMBLEMAS = {  # dibujo, color principal, color final, color de detalle, nombre p
     "eter": (eter, "#E4F6FF", "#5AA9E6", "#7CE0A3", "ETER", "Nube con hoja de cálculo"),
     "poseidon": (poseidon, "#8FE9FF", "#1F63D6", "#B8FFF0", "POSEIDON", "Gota de datos sobre olas"),
     "artemisa": (artemisa, "#C8F58A", "#2FA36B", "#F4F1C9", "ARTEMISA", "Móvil con luna creciente"),
+    "alva": (alva, "#9BEBA6", "#1F8A4C", "#FFD94A", "ALVA", "Cadena de consulta sobre un libro"),
+    "aesirx-ifa": (p_ifa, "#9BEBA6", "#1F8A4C", "#FFD94A", "IFA", "Monograma A con cuatro piezas"),
     "aesirx-oficina": (p_oficina, "#8CF5B4", "#12A68C", "#FFE08A", "OFICINA", "Monograma A con marca de hecho"),
     "aesirx-pdf": (p_pdf, "#A6DCFF", "#3B6FF0", "#FFD98A", "PDF", "Monograma A con página"),
     "aesirx": (p_dev, "#D9B8FF", "#7A4BE0", "#7DE3F0", "AESIRX", "Monograma A con signos de código"),

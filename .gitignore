@@ -3,3 +3,11 @@
 *.pdf
 vista-pdf/
 __pycache__/
+node_modules/
+.netlify/
+nucleo*.json
+*.db
+*.docx
+*.epub
+consultas/
+biblioteca/

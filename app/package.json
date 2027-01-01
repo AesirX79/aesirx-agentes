@@ -1,0 +1,7 @@
+{
+  "name": "aesirx-nucleo",
+  "private": true,
+  "type": "module",
+  "author": "Aesirx",
+  "dependencies": { "@netlify/blobs": "^11.1.15" }
+}

@@ -19,6 +19,11 @@
       "name": "aesirx-pdf",
       "source": "./plugins/aesirx-pdf",
       "description": "APOLO: lee, edita, redacta y mejora archivos PDF"
+    },
+    {
+      "name": "aesirx-ifa",
+      "source": "./plugins/aesirx-ifa",
+      "description": "ALVA: erudita de tu biblioteca de Ifá; busca, cita y redacta consultas"
     }
   ]
 }
